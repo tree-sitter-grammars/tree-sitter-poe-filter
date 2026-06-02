@@ -1,0 +1,273 @@
+// Path of Exile filter grammar for tree-sitter (native DSL).
+// Translated from grammar.js.
+
+// stringify(rule) -> choice(seq('"', rule, '"'), rule)
+macro stringify(r: rule_t) rule_t {
+    choice(seq(token_immediate("\""), token_immediate(r), token_immediate("\"")), r)
+}
+
+// Common condition shapes. All share `alias("Name", name) _space VALUE`.
+macro cond_bool(kw: str_t) rule_t {
+    seq(alias(kw, name), _space, boolean)
+}
+macro cond_quantity(kw: str_t) rule_t {
+    seq(alias(kw, name), _space, _quantity)
+}
+// field() needs a bareword name at parse time, so the four condition
+// shapes with a list of strings each get their own 1-arg macro.
+macro cond_str_modifier(kw: str_t) rule_t {
+    seq(alias(kw, name), optional(seq(_space, _equal_operator)),
+        repeat1(seq(_space, field(modifier, string))))
+}
+macro cond_str_type(kw: str_t) rule_t {
+    seq(alias(kw, name), optional(seq(_space, _equal_operator)),
+        repeat1(seq(_space, field(type, string))))
+}
+macro cond_str_class(kw: str_t) rule_t {
+    seq(alias(kw, name), optional(seq(_space, _equal_operator)),
+        repeat1(seq(_space, field(class, string))))
+}
+macro cond_str_enchantment(kw: str_t) rule_t {
+    seq(alias(kw, name), optional(seq(_space, _equal_operator)),
+        repeat1(seq(_space, field(enchantment, string))))
+}
+// `Color X Y Z [W]`
+macro color_action(kw: str_t) rule_t {
+    seq(
+        alias(kw, name),
+        _space, field(red, _color),
+        _space, field(green, _color),
+        _space, field(blue, _color),
+        optional(seq(_space, field(alpha, _color))),
+    )
+}
+// `PlayAlertSound[...]` / `CustomAlertSoundOptional` shared shape
+macro sound_action_with_id(kw: str_t) rule_t {
+    seq(
+        alias(kw, name),
+        _space,
+        choice(alias("None", disable), field(id, _id)),
+        optional(seq(_space, field(volume, _volume))),
+    )
+}
+macro drop_sound_action(kw: str_t) rule_t {
+    seq(alias(kw, name), optional(seq(_space, boolean)))
+}
+
+grammar {
+    language: "poe_filter",
+    extras: [regexp(r"[ \t]"), comment],
+    inline: [_operator],
+}
+
+rule filter { repeat(choice(block, import, _eol)) }
+
+rule block {
+    prec_right(0, seq(
+        choice("Show", "Hide", "Minimal"),
+        _eol,
+        repeat1(choice(condition, action, continue, _eol)),
+    ))
+}
+
+rule import {
+    seq(
+        "Import",
+        _space,
+        file,
+        optional(seq(_space, "Optional")),
+    )
+}
+
+rule condition {
+    seq(choice(
+        cond_bool("AlternateQuality"),
+        cond_bool("AnyEnchantment"),
+        cond_str_modifier("ArchnemesisMod"),
+        cond_quantity("AreaLevel"),
+        cond_quantity("BaseArmour"),
+        cond_quantity("BaseDefencePercentile"),
+        cond_quantity("BaseEnergyShield"),
+        cond_quantity("BaseEvasion"),
+        cond_str_type("BaseType"),
+        cond_quantity("BaseWard"),
+        cond_bool("BlightedMap"),
+        cond_str_class("Class"),
+        cond_bool("Corrupted"),
+        cond_quantity("CorruptedMods"),
+        cond_quantity("DropLevel"),
+        cond_bool("ElderItem"),
+        cond_bool("ElderMap"),
+        cond_str_enchantment("EnchantmentPassiveNode"),
+        cond_quantity("EnchantmentPassiveNum"),
+        cond_bool("FracturedItem"),
+        cond_quantity("GemLevel"),
+        seq(alias("GemQualityType", name), repeat1(seq(_space, quality))),
+        cond_bool("HasCruciblePassiveTree"),
+        cond_quantity("HasEaterOfWorldsImplicit"),
+        cond_str_enchantment("HasEnchantment"),
+        seq(
+            alias("HasExplicitMod", name),
+            optional(seq(_space, _quantity)),
+            repeat1(seq(_space, field(modifier, string))),
+        ),
+        cond_bool("HasImplicitMod"),
+        seq(alias("HasInfluence", name), repeat1(seq(_space, influence))),
+        cond_quantity("HasSearingExarchImplicit"),
+        cond_quantity("Height"),
+        cond_bool("Identified"),
+        cond_quantity("ItemLevel"),
+        cond_quantity("LinkedSockets"),
+        cond_quantity("MapTier"),
+        cond_quantity("MemoryStrands"),
+        cond_bool("Mirrored"),
+        cond_quantity("Quality"),
+        seq(
+            alias("Rarity", name),
+            optional(seq(_space, _operator)),
+            repeat1(seq(_space, rarity)),
+        ),
+        cond_bool("Replica"),
+        cond_bool("Scourged"),
+        cond_bool("ShapedMap"),
+        cond_bool("ShaperItem"),
+        seq(
+            alias("SocketGroup", name),
+            optional(seq(_space, _operator)),
+            repeat1(seq(_space, sockets)),
+        ),
+        seq(
+            alias("Sockets", name),
+            optional(seq(_space, _operator)),
+            repeat1(seq(_space, sockets)),
+        ),
+        cond_quantity("StackSize"),
+        cond_bool("SynthesisedItem"),
+        seq(
+            alias("TransfiguredGem", name),
+            _space,
+            choice(boolean, field(gem, string)),
+        ),
+        cond_bool("UberBlightedMap"),
+        cond_quantity("UnidentifiedItemTier"),
+        cond_quantity("WaystoneTier"),
+        cond_quantity("Width"),
+        cond_bool("ZanaMemory"),
+    ), _eol)
+}
+
+rule action {
+    seq(choice(
+        sound_action_with_id("PlayAlertSound"),
+        sound_action_with_id("PlayAlertSoundPositional"),
+        seq(
+            alias("CustomAlertSound", name),
+            _space,
+            choice(alias(token(seq("\"", "None", "\"")), disable), file),
+            optional(seq(_space, field(volume, _volume))),
+        ),
+        seq(
+            alias("CustomAlertSoundOptional", name),
+            _space,
+            file,
+            optional(seq(_space, field(volume, _volume))),
+        ),
+        drop_sound_action("DisableDropSound"),
+        drop_sound_action("EnableDropSound"),
+        drop_sound_action("DisableDropSoundIfAlertSound"),
+        drop_sound_action("EnableDropSoundIfAlertSound"),
+        seq(
+            alias("MinimapIcon", name),
+            _space,
+            choice(alias("-1", disable), field(size, _icon_size)),
+            _space, colour,
+            _space, shape,
+        ),
+        seq(
+            alias("PlayEffect", name),
+            _space,
+            choice(alias("None", disable), colour),
+            optional(seq(_space, "Temp")),
+        ),
+        color_action("SetBackgroundColor"),
+        color_action("SetBorderColor"),
+        seq(alias("SetFontSize", name), _space, field(size, _font_size)),
+        color_action("SetTextColor"),
+    ), _eol)
+}
+
+rule continue { seq("Continue", _eol) }
+
+rule _operator { choice(_equal_operator, _range_operator) }
+
+rule _equal_operator {
+    alias(token(choice("=", "!", "!=", "==")), operator)
+}
+
+rule _range_operator {
+    alias(token(choice("<=", ">=", "<", ">")), operator)
+}
+
+rule boolean { token(choice("True", "False")) }
+
+rule quality {
+    stringify(choice("Superior", "Divergent", "Anomalous", "Phantasmal"))
+}
+
+rule rarity { stringify(choice("Normal", "Magic", "Rare", "Unique")) }
+
+rule influence {
+    stringify(choice(
+        "Shaper", "Elder", "Crusader",
+        "Hunter", "Redeemer", "Warlord", "None",
+    ))
+}
+
+rule sockets {
+    stringify(field(sockets, regexp(r"[0-6]|[0-6]?[RGBWAD]+")))
+}
+
+rule colour {
+    choice(
+        "Red", "Green", "Blue", "Brown", "White",
+        "Yellow", "Cyan", "Grey", "Orange", "Pink", "Purple",
+    )
+}
+
+rule shape {
+    choice(
+        "Circle", "Diamond", "Hexagon", "Square",
+        "Star", "Triangle", "Cross", "Moon", "Raindrop",
+        "Kite", "Pentagon", "UpsideDownHouse",
+    )
+}
+
+rule string {
+    choice(
+        seq(token_immediate("\""), token_immediate(regexp(r"[-\p{L}:,' ]+")), token_immediate("\"")),
+        regexp(r"[-\p{L}:,']+"),
+    )
+}
+
+rule file {
+    seq(
+        token_immediate("\""),
+        token_immediate(regexp(r#"[^\p{Cc}<>"|?*]+"#)),
+        token_immediate("\""),
+    )
+}
+
+rule _quantity { seq(optional(_operator), number) }
+
+rule number { regexp(r"0|[1-9][0-9]*") }
+
+rule _id { alias(regexp(r"[0-9]|1[0-6]"), number) }
+rule _volume { alias(regexp(r"[0-9]|[1-9][0-9]|[12][0-9][0-9]|300"), number) }
+rule _color { alias(regexp(r"[0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5]"), number) }
+rule _icon_size { alias(regexp(r"[012]"), number) }
+rule _font_size { alias(regexp(r"[0-9]|[1-3][0-9]|4[0-5]"), number) }
+
+rule comment { regexp(r"#.*") }
+
+rule _space { regexp(r"[ \t]+") }
+rule _eol { regexp(r"\r?\n") }
