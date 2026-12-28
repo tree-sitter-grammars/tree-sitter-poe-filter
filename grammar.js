@@ -12,7 +12,7 @@ const I = token.immediate;
 const stringify = rule =>
   choice(seq(I('"'), I(rule), I('"')), rule);
 
-module.exports = grammar({
+export default grammar({
   name: 'poe_filter',
 
   extras: $ => [
