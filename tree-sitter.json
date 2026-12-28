@@ -4,13 +4,13 @@
     {
       "name": "poe_filter",
       "camelcase": "PoEFilter",
+      "title": "PoE item filter",
       "scope": "text.poe_filter",
       "file-types": [
         "filter"
       ],
       "highlights": "queries/highlights.scm",
-      "class-name": "TreeSitterPoEFilter",
-      "title": "PoE item filter"
+      "class-name": "TreeSitterPoEFilter"
     }
   ],
   "metadata": {
@@ -27,5 +27,15 @@
       "repository": "https://github.com/tree-sitter-grammars/tree-sitter-poe-filter",
       "funding": "https://github.com/sponsors/ObserverOfTime"
     }
+  },
+  "bindings": {
+    "c": true,
+    "go": true,
+    "java": false,
+    "node": true,
+    "python": true,
+    "rust": true,
+    "swift": true,
+    "zig": false
   }
 }
